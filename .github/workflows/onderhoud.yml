@@ -19,9 +19,19 @@ jobs:
         # 17 en 18 nov 2026; op 18 nov duurde het langer dan 4 minuten). Probeer het daarom
         # tot 7 keer met 3 minuten ertussen (ongeveer 20 minuten), zodat er niet om niets
         # een foutmail komt. Blijft het zo lang mis, dan is er echt iets en komt de mail wel.
+        # Sinds 29 nov 2026 (wens Marjolein): geeft de server het verkeerde slotje van Vimexx
+        # (web0175.zxcs.nl), dan geen foutmail meer. Dat wordt al elke minuut gemeten in
+        # slotje.yml en elke ochtend door Claude nagekeken. De server wordt dan toch aangepord
+        # zonder het slotje te controleren (er gaat niets geheims mee), en alleen als dat ook
+        # mislukt, komt er een foutmail.
         run: |
           for poging in 1 2 3 4 5 6 7; do
-            if curl -fsS --max-time 60 https://boshuispleuntje.nl/api/onderhoud.php; then exit 0; fi
+            if curl -fsS --max-time 60 https://boshuispleuntje.nl/api/onderhoud.php 2> fout.txt; then exit 0; fi
+            cat fout.txt
+            if grep -q "web0175" fout.txt; then
+              echo "::warning::Verkeerd slotje van Vimexx (web0175.zxcs.nl); server toch aangepord."
+              if curl -fsSk --max-time 60 https://boshuispleuntje.nl/api/onderhoud.php; then exit 0; fi
+            fi
             echo "Poging $poging mislukt"
             if [ "$poging" -lt 7 ]; then sleep 180; fi
           done
