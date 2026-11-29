@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { EIGENAAR } from "@/components/Teller";
 
 // Geheim gebaar (21 nov 2026, wens Marjolein): houd het logo onderaan 3 seconden ingedrukt
@@ -14,6 +14,25 @@ import { EIGENAAR } from "@/components/Teller";
 const DUUR = 3000;
 const TIKKEN = 5;
 
+// Of dit apparaat meetelt, staat in de browser (localStorage). Met useSyncExternalStore lezen we dat
+// netjes uit (op de server en bij de eerste opbouw: "telt mee"), zonder setState in een effect.
+const luisteraars = new Set<() => void>();
+function abonneer(cb: () => void) {
+  luisteraars.add(cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    luisteraars.delete(cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+function leesEigen() {
+  try {
+    return localStorage.getItem(EIGENAAR) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export default function GeheimGebaar({ children }: { children: ReactNode }) {
   const klok = useRef<ReturnType<typeof setTimeout> | null>(null);
   const begin = useRef<{ x: number; y: number } | null>(null);
@@ -21,12 +40,7 @@ export default function GeheimGebaar({ children }: { children: ReactNode }) {
   const [melding, setMelding] = useState<string | null>(null);
   // Alleen op apparaten die niet meetellen (dus alleen bij Marjolein) staat onder het logo een klein vinkje,
   // zodat ze altijd zelf kan zien of het op deze plek goed staat. Gasten zien niets.
-  const [eigen, setEigen] = useState(false);
-  useEffect(() => {
-    try {
-      setEigen(localStorage.getItem(EIGENAAR) === "1");
-    } catch {}
-  }, []);
+  const eigen = useSyncExternalStore(abonneer, leesEigen, () => false);
 
   const markeer = () => {
     let al = false;
@@ -37,7 +51,7 @@ export default function GeheimGebaar({ children }: { children: ReactNode }) {
       setMelding("Dat lukte niet in deze browser.");
       return;
     }
-    setEigen(true);
+    luisteraars.forEach((cb) => cb());
     try {
       navigator.vibrate?.(60);
     } catch {}
