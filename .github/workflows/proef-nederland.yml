@@ -1,0 +1,15 @@
+name: "Proef: slotje meten vanuit Nederland"
+on:
+  push:
+    branches: [claude/meten-nederland]
+jobs:
+  proef:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -H 'Accept: application/json' https://check-host.net/nodes/hosts | python3 -c "import json,sys; d=json.load(sys.stdin)['nodes']; [print(k,v['location']) for k,v in d.items() if v['location'][0] in ('nl','be','de')]"
+          for url in https://boshuispleuntje.nl/ https://wrong.host.badssl.com/ https://expired.badssl.com/ https://self-signed.badssl.com/; do
+            id=$(curl -s -H 'Accept: application/json' "https://check-host.net/check-http?host=$url&node=nl1.node.check-host.net&node=nl2.node.check-host.net" | python3 -c "import json,sys; print(json.load(sys.stdin)['request_id'])")
+            sleep 15
+            echo "$url -> $(curl -s -H 'Accept: application/json' https://check-host.net/check-result/$id)"
+          done
