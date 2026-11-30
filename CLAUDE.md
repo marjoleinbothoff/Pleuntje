@@ -6,6 +6,7 @@
 - **Kan iets simpeler of met minder handelingen? Zeg dat dan altijd meteen uit jezelf**, ook als ze er niet om vraagt. Liever één keer iets instellen dan steeds handmatig herhalen.
 - Laat haar zo min mogelijk zelf doen in systemen die ze niet kent (GitHub, hosting). Als het toch moet: kleine stappen, één tegelijk, en zeg vooraf dat er niets kapot kan gaan.
 - **Hoeft ze niets te doen, zeg dat dan elke keer uitdrukkelijk** (28 nov 2026, wens Marjolein): als eerste zin "Je hoeft niets te doen." in antwoorden, mails en meldingen aan haar. Moet ze wel iets doen, zeg dan precies wat.
+- **NOOIT Google-links in mails** (30 nov 2026, Marjolein, boos: 'al de zoveelste keer … zorg dat je dat nooit meer doet'): de Gmail-verzendtool maakt van elk webadres, domein of IP-adres in de mailtekst een google.com/url-link. Zet in de tekst van mails die Claude verstuurt (vooral aan Vimexx en andere bedrijven) dus NOOIT een webadres, domein met punt of IP-adres; schrijf 'mijn domein', 'mijn website' of 'de server web0175', en zet adressen en commando's in een .txt-bijlage. Controleer na versturen met get_thread dat er geen 'google.com/url' in staat.
 
 # Hoe de site online komt
 
