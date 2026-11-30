@@ -48,7 +48,9 @@ jobs:
             api/lib/instellingen.php \
             api/lib/kern.php; do
             : > body.txt   # leeg beginnen, ook als de server even niet antwoordt
-            code=$(curl -s -o body.txt -w '%{http_code}' --max-time 30 "https://boshuispleuntje.nl/$pad")
+            # '|| true': bij het verkeerde slotje van Vimexx (web0175) geeft curl code 000;
+            # dat is geen lek, en de stap mag daarop niet stoppen (geen Engelse foutmail).
+            code=$(curl -s -o body.txt -w '%{http_code}' --max-time 30 "https://boshuispleuntje.nl/$pad" || true)
             grootte=$(wc -c < body.txt)
             echo "$pad -> $code ($grootte bytes)"
             if [ "$code" = "200" ] && [ "$grootte" -gt 0 ]; then
@@ -57,13 +59,14 @@ jobs:
             fi
           done
           # De privé-agenda (voor Google Agenda) mag zonder geheime sleutel niets geven
-          code=$(curl -s -o body.txt -w '%{http_code}' --max-time 30 "https://boshuispleuntje.nl/api/mijn-agenda.php")
+          code=$(curl -s -o body.txt -w '%{http_code}' --max-time 30 "https://boshuispleuntje.nl/api/mijn-agenda.php" || true)
           echo "mijn-agenda zonder sleutel -> $code"
           if [ "$code" = "200" ] || grep -q "BEGIN:VEVENT" body.txt; then echo "::error::mijn-agenda.php geeft boekingen zonder sleutel"; fout=1; fi
           # Zonder in te loggen mag de beheerpagina niets prijsgeven
-          code=$(curl -s -o body.txt -w '%{http_code}' -H 'X-Pleuntje: 1' -d '{"actie":"overzicht"}' https://boshuispleuntje.nl/api/beheer.php)
+          code=$(curl -s -o body.txt -w '%{http_code}' -H 'X-Pleuntje: 1' -d '{"actie":"overzicht"}' https://boshuispleuntje.nl/api/beheer.php || true)
           echo "beheer zonder inloggen -> $code"
           if [ "$code" = "200" ]; then echo "::error::beheer.php geeft gegevens zonder inloggen"; fout=1; fi
+          if [ "$code" = "000" ]; then echo "::warning::Server gaf geen goed antwoord (mogelijk het verkeerde slotje van Vimexx); controle volgende keer opnieuw."; fi
           exit $fout
 
       # GitHub zet geplande taken uit na 60 dagen zonder wijzigingen. Door de taak zelf
