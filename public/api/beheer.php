@@ -326,6 +326,17 @@ try {
             });
             stuur_json(overzicht());
 
+        case 'vrijgeven_airbnb':
+            // 'Dichtgezet in Airbnb' op de website toch vrijgeven (3 dec 2026, wens Marjolein)
+            eis_ingelogd();
+            $aankomst = (string) ($invoer['aankomst'] ?? '');
+            $vertrek = (string) ($invoer['vertrek'] ?? '');
+            if (!geldige_datum($aankomst) || !geldige_datum($vertrek) || $vertrek <= $aankomst) {
+                stuur_json(['fout' => 'Ongeldige datums.'], 400);
+            }
+            met_slot(fn() => onthoud_vrijgegeven($aankomst, $vertrek, true));
+            stuur_json(overzicht());
+
         case 'mollie_sleutel':
             eis_ingelogd();
             $sleutel = trim((string) ($invoer['sleutel'] ?? ''));

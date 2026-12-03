@@ -379,13 +379,17 @@ function vrijgegeven(): array
         $data = ['lijst' => array_values($lijst)];
         schrijf_json('vrijgegeven.json', $data);
     }
-    return array_values(array_filter($data['lijst'] ?? [], fn($v) => time() - ($v['tijd'] ?? 0) < VRIJGEGEVEN_SECONDEN));
+    // 'blijvend' = Marjolein tikte zelf op Vrijgeven bij 'Dichtgezet in Airbnb': geldt tot de vertrekdatum voorbij is.
+    $vandaag = date('Y-m-d');
+    return array_values(array_filter($data['lijst'] ?? [], fn($v) => !empty($v['blijvend'])
+        ? ($v['vertrek'] ?? '') > $vandaag
+        : time() - ($v['tijd'] ?? 0) < VRIJGEGEVEN_SECONDEN));
 }
 
-function onthoud_vrijgegeven(string $aankomst, string $vertrek): void
+function onthoud_vrijgegeven(string $aankomst, string $vertrek, bool $blijvend = false): void
 {
     $lijst = vrijgegeven();
-    $lijst[] = ['aankomst' => $aankomst, 'vertrek' => $vertrek, 'tijd' => time()];
+    $lijst[] = ['aankomst' => $aankomst, 'vertrek' => $vertrek, 'tijd' => time()] + ($blijvend ? ['blijvend' => true] : []);
     schrijf_json('vrijgegeven.json', ['lijst' => $lijst]);
 }
 

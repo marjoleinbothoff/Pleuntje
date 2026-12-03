@@ -1600,6 +1600,40 @@ function plakNotitie(naam: string, notitie: string) {
   return naam && notitie ? `${naam}\n${notitie}` : naam || notitie;
 }
 
+// 'Dichtgezet in Airbnb' op de website toch vrijgeven (3 dec 2026, wens Marjolein)
+function AirbnbVrijgevenKnop({ vrijgeven }: { vrijgeven: () => Promise<void> }) {
+  const [zeker, setZeker] = useState(false);
+  const [bezig, setBezig] = useState(false);
+  if (!zeker) {
+    return (
+      <button type="button" className={`${tweedeKnop} py-2`} onClick={() => setZeker(true)}>
+        Vrijgeven
+      </button>
+    );
+  }
+  return (
+    <div className="flex w-full flex-wrap items-center gap-3">
+      <span className="font-semibold text-forest-900">Deze datums op je website weer vrijgeven?</span>
+      <button
+        type="button"
+        className={`${hoofdknop} py-2`}
+        disabled={bezig}
+        onClick={async () => {
+          setBezig(true);
+          await vrijgeven();
+          setBezig(false);
+          setZeker(false);
+        }}
+      >
+        {bezig ? "Bezig…" : "Ja"}
+      </button>
+      <button type="button" className={`${tweedeKnop} py-2`} onClick={() => setZeker(false)}>
+        Nee
+      </button>
+    </div>
+  );
+}
+
 function VrijgevenKnop({
   blokkade,
   verwijder,
@@ -1686,11 +1720,13 @@ function VerblijfKaart({
   airbnbNotitie,
   blokkadeNaam,
   verwijder,
+  vrijgevenAirbnb,
 }: {
   v: Verblijf;
   airbnbNotitie: (sleutel: string, tekst: string) => Promise<boolean>;
   blokkadeNaam: (id: string, naam: string, notitie: string) => Promise<boolean>;
   verwijder: (id: string) => Promise<void>;
+  vrijgevenAirbnb: (aankomst: string, vertrek: string) => Promise<void>;
 }) {
   const rand =
     v.soort === "website" && v.b.conflict ? "border-red-300 bg-red-50" : "border-green-300 bg-white";
@@ -1729,6 +1765,7 @@ function VerblijfKaart({
           opslaan={(n, t) => airbnbNotitie(v.a.sleutel, plakNotitie(n, t))}
         />
         {airbnbLink(v.a.link)}
+        {!gast && <AirbnbVrijgevenKnop vrijgeven={() => vrijgevenAirbnb(v.aankomst, v.vertrek)} />}
       </>
     );
   } else if (v.soort === "website") {
@@ -1944,6 +1981,16 @@ function BeheerScherm({ uitgelogd }: { uitgelogd: () => void }) {
     setFout("");
     try {
       setOverzicht(await api<Overzicht>("verwijder", { id }));
+      setGoed("Vrijgegeven. Die datums zijn nu weer beschikbaar op boshuispleuntje.nl.");
+    } catch (err) {
+      behandelFout(err);
+    }
+  }
+
+  async function vrijgevenAirbnb(aankomst: string, vertrek: string) {
+    setFout("");
+    try {
+      setOverzicht(await api<Overzicht>("vrijgeven_airbnb", { aankomst, vertrek }));
       setGoed("Vrijgegeven. Die datums zijn nu weer beschikbaar op boshuispleuntje.nl.");
     } catch (err) {
       behandelFout(err);
@@ -2168,6 +2215,7 @@ function BeheerScherm({ uitgelogd }: { uitgelogd: () => void }) {
                 airbnbNotitie={airbnbNotitie}
                 blokkadeNaam={blokkadeNaam}
                 verwijder={verwijder}
+                vrijgevenAirbnb={vrijgevenAirbnb}
               />
             ))}
           </ul>
