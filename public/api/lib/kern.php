@@ -346,8 +346,70 @@ function airbnb_link(): ?string
 function airbnb_boekingen(bool $forceer = false): array
 {
     $data = airbnb_ophalen($forceer);
-    $data['boekingen'] = zonder_automatische_airbnb_blokkades($data['boekingen'] ?? []);
+    $data['boekingen'] = zonder_automatische_airbnb_blokkades(zonder_teruggekaatste_blokkades($data['boekingen'] ?? []));
     return $data;
+}
+
+// ---------- Net vrijgegeven datums (3 dec 2026, wens Marjolein) ----------
+// Elke eigen blokkade gaat via agenda.php naar Airbnb; Airbnb zet die dagen dan ook dicht en geeft ze in zijn
+// eigen agenda terug als 'Not available'. Gaf Marjolein datums vrij op /beheer, dan bleef dat 'Not available'
+// staan tot Airbnb agenda.php opnieuw ophaalde (om de paar uur), en toonde de website de datums nog als bezet.
+// Daarom onthouden we vrijgegeven periodes 2 dagen en tellen we Airbnb-'geblokkeerd' binnen die periodes niet mee.
+// (Zet ze binnen die 2 dagen precies diezelfde datums zelf dicht in de verhuurmonitor, dan telt dat pas daarna mee.)
+const VRIJGEGEVEN_SECONDEN = 2 * 24 * 3600;
+
+function vrijgegeven(): array
+{
+    $data = lees_json('vrijgegeven.json', null);
+    if (!is_array($data)) {
+        // Eenmalig: datums die de afgelopen twee weken al vrijgegeven zijn (wel in een reservekopie van de
+        // blokkades, nu niet meer), zoals kerst en oud en nieuw op 3 dec 2026.
+        $ids = [];
+        foreach (blokkades() as $b) $ids[$b['id']] = true;
+        $vandaag = date('Y-m-d');
+        $lijst = [];
+        for ($d = 0; $d <= 14; $d++) {
+            $oud = lees_json('reserve-blokkades-' . date('Y-m-d', strtotime("-$d days")) . '.json', []);
+            if (!is_array($oud)) continue;
+            foreach ($oud as $b) {
+                if (!isset($b['id'], $b['aankomst'], $b['vertrek']) || isset($ids[$b['id']]) || $b['vertrek'] <= $vandaag) continue;
+                $lijst[$b['id']] = ['aankomst' => $b['aankomst'], 'vertrek' => $b['vertrek'], 'tijd' => time()];
+            }
+        }
+        $data = ['lijst' => array_values($lijst)];
+        schrijf_json('vrijgegeven.json', $data);
+    }
+    return array_values(array_filter($data['lijst'] ?? [], fn($v) => time() - ($v['tijd'] ?? 0) < VRIJGEGEVEN_SECONDEN));
+}
+
+function onthoud_vrijgegeven(string $aankomst, string $vertrek): void
+{
+    $lijst = vrijgegeven();
+    $lijst[] = ['aankomst' => $aankomst, 'vertrek' => $vertrek, 'tijd' => time()];
+    schrijf_json('vrijgegeven.json', ['lijst' => $lijst]);
+}
+
+function zonder_teruggekaatste_blokkades(array $lijst): array
+{
+    $vrij = [];
+    foreach (vrijgegeven() as $v) foreach (nachten($v['aankomst'], $v['vertrek']) as $n) $vrij[$n] = true;
+    if (!$vrij) return $lijst;
+    $uit = [];
+    foreach ($lijst as $b) {
+        if ($b['soort'] !== 'geblokkeerd') { $uit[] = $b; continue; }
+        // Haal de vrijgegeven nachten eruit; wat overblijft (aaneengesloten stukken) blijft gewoon staan.
+        $stuk = null;
+        foreach (nachten($b['aankomst'], $b['vertrek']) as $n) {
+            if (isset($vrij[$n])) {
+                if ($stuk) { $uit[] = $stuk; $stuk = null; }
+                continue;
+            }
+            if ($stuk) $stuk['vertrek'] = volgende_dag($n);
+            else $stuk = array_merge($b, ['aankomst' => $n, 'vertrek' => volgende_dag($n)]);
+        }
+        if ($stuk) $uit[] = $stuk;
+    }
+    return $uit;
 }
 
 function zonder_automatische_airbnb_blokkades(array $lijst): array

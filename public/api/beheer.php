@@ -309,9 +309,12 @@ try {
             $id = (string) ($invoer['id'] ?? '');
             met_slot(function () use ($id) {
                 $boekingId = null;
-                foreach (blokkades() as $b) if ($b['id'] === $id) $boekingId = $b['boeking'] ?? null;
+                $weg = null;
+                foreach (blokkades() as $b) if ($b['id'] === $id) { $boekingId = $b['boeking'] ?? null; $weg = $b; }
                 $lijst = array_values(array_filter(blokkades(), fn($b) => $b['id'] !== $id));
                 schrijf_json('blokkades.json', $lijst);
+                // Airbnb heeft deze datums nog even dicht (van onze eigen blokkade): niet meer meetellen.
+                if ($weg) onthoud_vrijgegeven($weg['aankomst'], $weg['vertrek']);
                 if ($boekingId) {
                     // Gekoppelde boeking via de site: geannuleerd, dus ook geen mails meer
                     $boekingen = boekingen();
