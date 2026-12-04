@@ -221,6 +221,8 @@ function toeristenbelasting_overzicht(): array
 try {
     $invoer = invoer();
     $actie = $invoer['actie'] ?? '';
+    // Wie ingelogd op /beheer is, is de eigenaar: haar bezoeken (ook in andere apps/browsers) tellen niet mee
+    if (ingelogd()) teller_markeer_eigenaar();
 
     switch ($actie) {
         case 'status':

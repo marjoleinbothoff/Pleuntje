@@ -178,17 +178,78 @@ function tel_gebeurtenis(string $soort): void
 }
 
 // Een bezoek van een mens (via het stukje op elke pagina)
+// ---------- Eigenaar zelf niet tellen, ook niet in een andere app of browser (4 dec 2026) ----------
+// Het geheugen-vlaggetje (pleuntje-eigenaar) zit per app/browser; daardoor telde ze toch mee als ze in
+// /beheer de prijs aanpaste en daarna in een andere app of Safari keek (3 dec 2026 19-22 uur).
+// Daarom onthoudt de server nu zelf: wie ingelogd is op /beheer, is de eigenaar. Bezoeken vanaf
+// hetzelfde internetadres tellen dan EIGENAAR_UREN lang niet mee, en haar bezoeken van kort ervoor
+// (nog niet gemaild) worden weggehaald. Er wordt geen IP bewaard, alleen een onherkenbare code.
+const EIGENAAR_UREN = 12;
+
+function teller_ipcode(string $geheim): string
+{
+    return substr(hash('sha256', $geheim . '|ip|' . ($_SERVER['REMOTE_ADDR'] ?? '')), 0, 16);
+}
+
+function teller_is_eigenaar(): bool
+{
+    try {
+        $g = lees_json('teller-eigenaar.json', []);
+        if (empty($g['geheim'])) return false;
+        return ($g['adressen'][teller_ipcode($g['geheim'])] ?? 0) > time();
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+function teller_markeer_eigenaar(): void
+{
+    try {
+        $g = lees_json('teller-eigenaar.json', []);
+        if (empty($g['geheim'])) $g['geheim'] = bin2hex(random_bytes(16));
+        $nu = time();
+        $adressen = array_filter($g['adressen'] ?? [], fn($tot) => $tot > $nu);
+        $code = teller_ipcode($g['geheim']);
+        $alBekend = ($adressen[$code] ?? 0) > $nu + (EIGENAAR_UREN - 1) * 3600;
+        $adressen[$code] = $nu + EIGENAAR_UREN * 3600;
+        $g['adressen'] = $adressen;
+        schrijf_json('teller-eigenaar.json', $g);
+        if ($alBekend) return; // net al opgeruimd
+        // Haar bezoeken van de afgelopen uren (zelfde internetadres) weghalen uit de tellingen
+        $zout = lees_json('teller-zout.json', []);
+        if (empty($zout['geheim'])) return;
+        $ipDag = teller_ipcode($zout['geheim']);
+        $weg = function ($d) use ($ipDag) {
+            foreach ($d['mensen'] as $c => $m) {
+                if (($m['ip'] ?? '') === $ipDag) unset($d['mensen'][$c]);
+            }
+            return $d;
+        };
+        teller_bij($weg, teller_teldag());
+        for ($i = 0; $i <= 6; $i++) {
+            $uur = date('Y-m-d-H', $nu - $i * 3600);
+            if (is_file(gegevensmap() . '/' . teller_bestand($uur))) teller_bij($weg, $uur);
+        }
+    } catch (Throwable $e) {
+        // Mag nooit iets op /beheer laten mislukken
+    }
+}
+
 function tel_bezoek(string $soort, string $pagina, string $verwijzing, string $taal): void
 {
     $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
     if (tel_computer($ua)) return;
+    if (teller_is_eigenaar()) return;
     $code = teller_bezoekerscode();
+    $zout = lees_json('teller-zout.json', []);
+    $ipDag = teller_ipcode((string)($zout['geheim'] ?? ''));
     $apparaat = teller_apparaat($ua);
     $bron = teller_bron($verwijzing);
     $taal = in_array($taal, ['nl', 'de', 'en', 'fr'], true) ? $taal : 'nl';
     $pagina = substr(preg_replace('/[^a-z0-9\/_-]/i', '', $pagina), 0, 60) ?: '/';
-    teller_bij(function ($d) use ($code, $soort, $pagina, $bron, $taal, $apparaat) {
+    teller_bij(function ($d) use ($code, $soort, $pagina, $bron, $taal, $apparaat, $ipDag) {
         $m = $d['mensen'][$code] ?? ['paginas' => 0, 'bron' => $bron, 'taal' => $taal, 'apparaat' => $apparaat, 'gezien' => []];
+        $m['ip'] = $ipDag;
         if ($soort === 'pagina') {
             $m['paginas']++;
             if (count($m['gezien']) < 15 && !in_array($pagina, $m['gezien'], true)) $m['gezien'][] = $pagina;
