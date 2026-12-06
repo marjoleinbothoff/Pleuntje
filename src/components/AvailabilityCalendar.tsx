@@ -78,9 +78,14 @@ function MonthGrid({
   selectedCheckIn,
   selectedCheckOut,
   onSelectDate,
+  voorbeeldEind,
+  onHover,
 }: {
   year: number;
   month: number;
+  /** Dag waar de muis boven hangt na het kiezen van de aankomst (alleen computer): balk als voorproefje */
+  voorbeeldEind?: string;
+  onHover?: (iso: string | null) => void;
 } & AvailabilityCalendarProps) {
   const cells = buildMonthCells(year, month);
   const today = new Date();
@@ -96,7 +101,7 @@ function MonthGrid({
           <span key={i}>{label}</span>
         ))}
       </div>
-      <div className="mt-1 grid grid-cols-7 gap-1">
+      <div className="mt-1 grid grid-cols-7 gap-y-1" onMouseLeave={() => onHover?.(null)}>
         {cells.map((date, i) => {
           if (!date) return <span key={i} />;
           const iso = toISODate(date);
@@ -106,13 +111,17 @@ function MonthGrid({
           const isCheckout = status === "checkout";
           const isCheckin = status === "checkin";
           const isTurnover = isCheckout || isCheckin;
+          // Eind van de balk: de gekozen vertrekdag, of (op de computer) de dag onder de muis als voorproefje
+          const eind = selectedCheckOut || voorbeeldEind;
+          const isVoorbeeld = !selectedCheckOut && !!voorbeeldEind;
           const isSelectedStart = iso === selectedCheckIn;
           const isSelectedEnd = iso === selectedCheckOut;
+          const isVoorbeeldEind = isVoorbeeld && iso === voorbeeldEind;
           const isInRange =
             !!selectedCheckIn &&
-            !!selectedCheckOut &&
+            !!eind &&
             iso > selectedCheckIn &&
-            iso < selectedCheckOut;
+            iso < eind;
           // Buiten de regels (te vroeg, te ver vooruit, te kort of te lang): grijs, niet aan te klikken
           const isOutsideRules =
             !isPast && !isBooked && !!onSelectDate && !!isSelectable && !isSelectable(iso);
@@ -120,23 +129,56 @@ function MonthGrid({
           // Wissel-dagen (incheck/vertrek) houden altijd hun halve kleur, ook als je er niet kunt beginnen
           const isGreyedOut = isOutsideRules && !(status === "checkout" || status === "checkin");
           const isHigh = isHighSeason(iso);
-          const isSelected = isSelectedStart || isSelectedEnd || isInRange;
+          const isSelected = isSelectedStart || isSelectedEnd || (isInRange && !isVoorbeeld);
+          // Doorlopende gekleurde balk van aankomst tot vertrek (zoals bij Airbnb, 6 dec 2026, wens Marjolein)
+          const heeftBalk = !!selectedCheckIn && !!eind;
+          const balkDeel = !heeftBalk
+            ? null
+            : isSelectedStart
+              ? "rechts"
+              : iso === eind
+                ? "links"
+                : isInRange
+                  ? "heel"
+                  : null;
+          const kolom = i % 7; // 0 = maandag, 6 = zondag
+          const balkKleur = isVoorbeeld ? "rgba(79, 138, 43, 0.45)" : selectedColor;
 
           return (
-            <button
+            <div
               key={i}
+              className="relative flex justify-center px-0.5"
+              onMouseEnter={() => onHover?.(iso)}
+            >
+              {balkDeel && (
+                <span
+                  aria-hidden="true"
+                  className={[
+                    "pointer-events-none absolute inset-y-0",
+                    balkDeel === "rechts" ? "right-0 left-1/2" : balkDeel === "links" ? "left-0 right-1/2" : "inset-x-0",
+                    balkDeel === "heel" && kolom === 0 ? "rounded-l-full" : "",
+                    balkDeel === "heel" && kolom === 6 ? "rounded-r-full" : "",
+                  ].join(" ")}
+                  style={{ background: balkKleur }}
+                />
+              )}
+            <button
               type="button"
               disabled={!isClickable}
               onClick={isClickable ? () => onSelectDate(iso) : undefined}
               className={[
-                "flex h-9 items-center justify-center rounded-full text-sm font-semibold transition",
+                "relative flex h-9 w-full items-center justify-center rounded-full text-sm font-semibold transition",
                 isClickable ? "cursor-pointer" : "cursor-default",
                 isPast
                   ? "text-forest-300"
                   : isGreyedOut && !isSelectedStart
                     ? "text-forest-300 opacity-70"
                   : isSelected
-                    ? "font-bold text-white shadow-md"
+                    ? isInRange
+                      ? "font-bold text-white"
+                      : "font-bold text-white shadow-md"
+                  : isVoorbeeldEind || (isInRange && isVoorbeeld)
+                    ? "font-bold text-white"
                     : isBooked
                       ? "bg-booked text-forest-700"
                       : isTurnover
@@ -150,7 +192,9 @@ function MonthGrid({
               ].join(" ")}
               style={
                 !isPast && isSelected
-                  ? { background: selectedColor }
+                  ? { background: isInRange ? "transparent" : selectedColor }
+                  : !isPast && isVoorbeeld && (isInRange || isVoorbeeldEind)
+                    ? { background: "transparent" }
                   : isGreyedOut
                     ? undefined
                   : !isPast && isTurnover
@@ -169,6 +213,7 @@ function MonthGrid({
             >
               {date.getDate()}
             </button>
+            </div>
           );
         })}
       </div>
@@ -193,6 +238,7 @@ export default function AvailabilityCalendar({
   onderWissen,
 }: AvailabilityCalendarProps) {
   const [monthOffset, setMonthOffset] = useState(0);
+  const [hoverDag, setHoverDag] = useState<string | null>(null);
   const k = KALENDER[taal];
   const b = BOEKEN[taal];
   const heeftKeuze = !!selectedCheckIn;
@@ -232,6 +278,12 @@ export default function AvailabilityCalendar({
       document.removeEventListener("pointercancel", stop);
     };
   }, [heeftKeuze]);
+  // Voorproefje van de balk op de computer: na de aankomst, tot de dag onder de muis (als je daar kunt vertrekken)
+  const kiestVertrek = !!selectedCheckIn && !selectedCheckOut;
+  const voorbeeldEind =
+    kiestVertrek && hoverDag && hoverDag > selectedCheckIn! && (!isSelectable || isSelectable(hoverDag))
+      ? hoverDag
+      : undefined;
   const now = new Date();
   const months = [0, 1].map((offset) => {
     const d = new Date(now.getFullYear(), now.getMonth() + monthOffset + offset, 1);
@@ -269,7 +321,7 @@ export default function AvailabilityCalendar({
     <div>
       {onSelectDate && (
         <p className="mb-4 text-center text-sm font-semibold text-forest-900">
-          {instruction}
+          {kiestVertrek ? k.kiesVertrek : instruction}
         </p>
       )}
       {maandKnoppen("mb-4")}
@@ -285,6 +337,8 @@ export default function AvailabilityCalendar({
             selectedCheckIn={selectedCheckIn}
             selectedCheckOut={selectedCheckOut}
             onSelectDate={onSelectDate}
+            voorbeeldEind={voorbeeldEind}
+            onHover={onSelectDate ? setHoverDag : undefined}
           />
         ))}
       </div>
