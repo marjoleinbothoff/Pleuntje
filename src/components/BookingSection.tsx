@@ -7,7 +7,6 @@ import { tel } from "@/components/Teller";
 import Huisregels from "@/components/Huisregels";
 import {
   addDays,
-  arrivalRange,
   isValidArrival,
   overlapsNights,
   ruleProblem,
@@ -17,7 +16,7 @@ import { CONTACT_EMAIL } from "@/data/contact";
 import { calculateTotal, euroKort, formatEuro } from "@/lib/pricing";
 import { HIGH_SEASON_COLOR } from "@/data/highSeason";
 import { BOEKEN, KALENDER } from "@/i18n/boeken";
-import { pad, type Taal } from "@/i18n/talen";
+import { LOCALE, pad, type Taal } from "@/i18n/talen";
 
 type Status = "idle" | "sending" | "success" | "error";
 
@@ -73,7 +72,6 @@ export default function BookingSection({ taal }: { taal: Taal }) {
   const directBoeken = boekModus === "live" || boekModus === "test";
   const nights = availability.nights;
   const { regels, today, prijzen } = availability;
-  const { earliest, latest } = arrivalRange(regels, today);
 
   // Na het kiezen van een aankomstdag: de vertrekdag moet binnen min/max nachten vallen
   const choosingCheckout = !!checkIn && !checkOut;
@@ -171,6 +169,12 @@ export default function BookingSection({ taal }: { taal: Taal }) {
     const guests = String(data.get("guests") ?? "");
     const phone = String(data.get("phone") ?? "");
     const message = String(data.get("message") ?? "");
+
+    if (!checkIn || !checkOut) {
+      setStatus("error");
+      setErrorMessage(t.kiesDatums);
+      return;
+    }
 
     if (checkIn && checkOut && checkOut <= checkIn) {
       setStatus("error");
@@ -283,6 +287,17 @@ export default function BookingSection({ taal }: { taal: Taal }) {
     }
   }
 
+  // Datum zoals mensen hem lezen, in de taal van de gast: "wo 23 dec 2026"
+  function mooieDatum(iso: string) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(LOCALE[taal], {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  }
+
   // Foutmelding van de server: in het Nederlands zoals de server hem geeft; in de
   // andere talen een vertaalde melding (de server spreekt alleen Nederlands).
   function serverFout(httpStatus: number, fout: unknown, standaard: string) {
@@ -371,7 +386,7 @@ export default function BookingSection({ taal }: { taal: Taal }) {
                 </p>
               </div>
 
-              <div className="mt-6">
+              <div id="boek-kalender" className="mt-6 scroll-mt-4">
                 {availability.status === "loading" && (
                   <p className="mb-4 text-center text-sm font-semibold text-forest-900">
                     {t.laden}
@@ -447,39 +462,29 @@ export default function BookingSection({ taal }: { taal: Taal }) {
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="checkin" className="text-sm font-bold text-forest-50">
-              {t.inchecken}
-            </label>
-            <input
-              id="checkin"
-              name="checkin"
-              type="date"
-              required
-              min={earliest}
-              max={latest}
-              value={checkIn}
-              onChange={(event) => setCheckIn(event.target.value)}
-              className="rounded-2xl border border-forest-200 bg-cream/80 px-4 py-3 text-forest-900 focus:border-sunset-400 focus:ring-2 focus:ring-sunset-200 focus:outline-none"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="checkout" className="text-sm font-bold text-forest-50">
-              {t.uitchecken}
-            </label>
-            <input
-              id="checkout"
-              name="checkout"
-              type="date"
-              required
-              min={checkIn ? addDays(checkIn, regels.minNachten) : earliest}
-              max={checkIn ? addDays(checkIn, regels.maxNachten) : undefined}
-              value={checkOut}
-              onChange={(event) => setCheckOut(event.target.value)}
-              className="rounded-2xl border border-forest-200 bg-cream/80 px-4 py-3 text-forest-900 focus:border-sunset-400 focus:ring-2 focus:ring-sunset-200 focus:outline-none"
-            />
-          </div>
+          {/* Datums komen uit de kalender hierboven (6 dec 2026, wens Marjolein: niet meer twee losse
+              datumkiezers, en de iPhone-knop 'Herstel' daarvan werkte niet). Tik = terug naar de kalender. */}
+          {([
+            ["checkin", t.inchecken, checkIn],
+            ["checkout", t.uitchecken, checkOut],
+          ] as const).map(([id, label, waarde]) => (
+            <div key={id} className="flex flex-col gap-1.5">
+              <span className="text-sm font-bold text-forest-50">{label}</span>
+              <button
+                type="button"
+                data-houd-datums
+                onClick={() =>
+                  document.getElementById("boek-kalender")?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+                className={[
+                  "rounded-2xl border border-forest-200 bg-cream/80 px-4 py-3 text-left focus:border-sunset-400 focus:ring-2 focus:ring-sunset-200 focus:outline-none",
+                  waarde ? "font-semibold text-forest-900" : "text-forest-700 italic",
+                ].join(" ")}
+              >
+                {waarde ? mooieDatum(waarde) : t.kiesInKalender}
+              </button>
+            </div>
+          ))}
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="guests" className="text-sm font-bold text-forest-50">

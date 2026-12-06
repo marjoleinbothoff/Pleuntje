@@ -35,6 +35,8 @@ export const BOEKEN = {
     naamPh: "Jouw naam",
     email: "E-mailadres",
     emailPh: "jij@voorbeeld.nl",
+    kiesInKalender: "Kies in de kalender",
+    kiesDatums: "Kies eerst je aankomst- en vertrekdag in de kalender.",
     inchecken: "Inchecken",
     uitchecken: "Uitchecken",
     personen: "Aantal personen",
@@ -119,6 +121,8 @@ export const BOEKEN = {
     naamPh: "Dein Name",
     email: "E-Mail-Adresse",
     emailPh: "du@beispiel.de",
+    kiesInKalender: "Im Kalender wählen",
+    kiesDatums: "Bitte wähle zuerst deinen An- und Abreisetag im Kalender.",
     inchecken: "Anreise",
     uitchecken: "Abreise",
     personen: "Anzahl Personen",
@@ -203,6 +207,8 @@ export const BOEKEN = {
     naamPh: "Your name",
     email: "Email address",
     emailPh: "you@example.com",
+    kiesInKalender: "Choose in the calendar",
+    kiesDatums: "Please choose your arrival and departure day in the calendar first.",
     inchecken: "Check-in",
     uitchecken: "Check-out",
     personen: "Number of guests",
@@ -287,6 +293,8 @@ export const BOEKEN = {
     naamPh: "Votre nom",
     email: "Adresse e-mail",
     emailPh: "vous@exemple.fr",
+    kiesInKalender: "Choisir dans le calendrier",
+    kiesDatums: "Veuillez d'abord choisir vos jours d'arrivée et de départ dans le calendrier.",
     inchecken: "Arrivée",
     uitchecken: "Départ",
     personen: "Nombre de personnes",
@@ -348,6 +356,7 @@ export const BOEKEN = {
 export const KALENDER = {
   nl: {
     instructie: "Tik op een vrije dag om in te checken, en daarna op een vrije dag om uit te checken.",
+    kiesVertrek: "Tik nu op je vertrekdag. De gekleurde balk laat je hele verblijf zien.",
     vorige: "← Vorige",
     volgende: "Volgende →",
     gekozen: "Jouw gekozen dagen",
@@ -360,6 +369,7 @@ export const KALENDER = {
   },
   de: {
     instructie: "Tippe auf einen freien Tag für die Anreise und danach auf einen freien Tag für die Abreise.",
+    kiesVertrek: "Tippe jetzt auf deinen Abreisetag. Der farbige Balken zeigt deinen ganzen Aufenthalt.",
     vorige: "← Zurück",
     volgende: "Weiter →",
     gekozen: "Deine gewählten Tage",
@@ -372,6 +382,7 @@ export const KALENDER = {
   },
   en: {
     instructie: "Tap a free day to check in, then tap a free day to check out.",
+    kiesVertrek: "Now tap your departure day. The coloured bar shows your whole stay.",
     vorige: "← Previous",
     volgende: "Next →",
     gekozen: "Your selected days",
@@ -384,6 +395,7 @@ export const KALENDER = {
   },
   fr: {
     instructie: "Touchez un jour libre pour l'arrivée, puis un jour libre pour le départ.",
+    kiesVertrek: "Touchez maintenant votre jour de départ. La barre colorée montre tout votre séjour.",
     vorige: "← Précédent",
     volgende: "Suivant →",
     gekozen: "Vos jours choisis",
