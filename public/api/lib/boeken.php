@@ -414,9 +414,36 @@ function privacy_controle(bool $mailBijLek = true): array
 
 // ---------- Onderhoud: loopt op de achtergrond, hooguit eens per 5 minuten ----------
 
+// Eenmalig door Claude ingevulde namen bij Airbnb-boekingen (op verzoek van Marjolein, vanaf haar telefoon).
+// Vult alleen in als er nog niets staat, en maar één keer: past ze het daarna zelf aan op /beheer, dan blijft dat staan.
+function eenmalige_airbnb_notities(): void
+{
+    $klus = [
+        'HMRNAEREZD' => ['tekst' => "Nadine\n2 volwassenen, 2 huisdieren", 'vertrek' => '2027-01-02'], // 7 dec 2026
+    ];
+    $gedaan = lees_json('eenmalige-notities.json', []);
+    if (!array_diff_key($klus, $gedaan)) return;
+    met_slot(function () use ($klus) {
+        $gedaan = lees_json('eenmalige-notities.json', []);
+        $lijst = lees_json('airbnb-notities.json', []);
+        $veranderd = false;
+        foreach ($klus as $code => $notitie) {
+            if (!empty($gedaan[$code])) continue;
+            if (trim((string) ($lijst[$code]['tekst'] ?? '')) === '') {
+                $lijst[$code] = $notitie;
+                $veranderd = true;
+            }
+            $gedaan[$code] = date('c');
+        }
+        if ($veranderd) schrijf_json('airbnb-notities.json', $lijst);
+        schrijf_json('eenmalige-notities.json', $gedaan);
+    });
+}
+
 function onderhoud(bool $forceer = false): void
 {
     try {
+        eenmalige_airbnb_notities();
         $stempel = lees_json('onderhoud.json', ['laatst' => 0]);
         if (!$forceer && time() - ($stempel['laatst'] ?? 0) < 300) return;
         schrijf_json('onderhoud.json', ['laatst' => time()]);
