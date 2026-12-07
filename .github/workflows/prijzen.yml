@@ -7,10 +7,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          d=boshuispleuntje.nl
-          echo "DNS MX: $(dig +short MX $d | tr '\n' ' ')"
-          echo "DNS A-mail: $(dig +short A mail.$d | tr '\n' ' ')"
-          echo "DNS TXT: $(dig +short TXT $d | tr '\n' ' ')"
-          echo "DNS DMARC: $(dig +short TXT _dmarc.$d | tr '\n' ' ')"
-          for s in x default dkim mail k1 selector1; do echo "DNS DKIM-$s: $(dig +short TXT $s._domainkey.$d | tr '\n' ' ' | cut -c1-120)"; done
-          ip=$(dig +short A mail.$d | tail -1); echo "DNS PTR $ip: $(dig +short -x $ip | tr '\n' ' ')"
+          rev=182.29.104.185
+          for bl in zen.spamhaus.org bl.spamcop.net b.barracudacentral.org dnsbl.sorbs.net psbl.surriel.com bl.mailspike.net dnsbl-1.uceprotect.net; do echo "LIJST $bl: $(dig +short $rev.$bl A | tr '\n' ' ')"; done
+          echo "LIJST dbl-domein: $(dig +short boshuispleuntje.nl.dbl.spamhaus.org A | tr '\n' ' ')"
