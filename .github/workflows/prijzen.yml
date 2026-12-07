@@ -7,5 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sL --max-time 60 -A "Mozilla/5.0" https://www.liza.nl/en/sitemap/42/13/48 | grep -o '[^<>]*42134852[^<>]*' | sed 's/^/GEVONDEN /' || echo "GEVONDEN niets"
-          curl -sL --max-time 60 -A "Mozilla/5.0" "https://www.google.com/search?q=42134852+kvk" -o /dev/null -w "x\n" || true
+          d=boshuispleuntje.nl
+          echo "DNS MX: $(dig +short MX $d | tr '\n' ' ')"
+          echo "DNS A-mail: $(dig +short A mail.$d | tr '\n' ' ')"
+          echo "DNS TXT: $(dig +short TXT $d | tr '\n' ' ')"
+          echo "DNS DMARC: $(dig +short TXT _dmarc.$d | tr '\n' ' ')"
+          for s in x default dkim mail k1 selector1; do echo "DNS DKIM-$s: $(dig +short TXT $s._domainkey.$d | tr '\n' ' ' | cut -c1-120)"; done
+          ip=$(dig +short A mail.$d | tail -1); echo "DNS PTR $ip: $(dig +short -x $ip | tr '\n' ' ')"
