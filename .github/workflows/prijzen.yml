@@ -1,0 +1,9 @@
+name: Prijzen ophalen (tijdelijk)
+on:
+  push:
+    branches: [claude/prijzen-ophalen]
+jobs:
+  prijzen:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsSk --max-time 60 https://boshuispleuntje.nl/api/beschikbaarheid.php | python3 -c "import sys,json; d=json.load(sys.stdin); print('PRIJZEN', json.dumps(d['prijzen'])); print('REGELS', json.dumps(d['regels']))"
